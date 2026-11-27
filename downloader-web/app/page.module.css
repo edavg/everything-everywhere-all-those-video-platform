@@ -1,0 +1,54 @@
+.main {
+  min-height: 100dvh;
+  width: min(100%, 36rem);
+  margin: 0 auto;
+  padding: clamp(3rem, 14vh, 9rem) 1.25rem 2.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2.5rem;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.title {
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: clamp(2.25rem, 7vw, 3rem);
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+
+.subtitle {
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  color: var(--muted);
+  max-width: 30rem;
+}
+
+/* Logo y nombre siempre juntos, aunque la línea se corte. */
+.platform {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  white-space: nowrap;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.platformLogo {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+
+.footer {
+  margin-top: auto;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--muted);
+}

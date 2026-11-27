@@ -1,0 +1,71 @@
+:root {
+  --bg: #fbfafb;
+  --surface: #ffffff;
+  --ink: #151418;
+  --muted: #6e6b75;
+  --line: #e6e3e9;
+  --danger: #c22a3a;
+  /* El fucsia solo aparece al descargar: botón listo, progreso y éxito. */
+  --magic: #e8128c;
+  --magic-soft: #ff5cb8;
+  --magic-glow: rgb(232 18 140 / 0.32);
+
+  --font-title: var(--font-montserrat), system-ui, sans-serif;
+  --font-body: var(--font-lato), system-ui, sans-serif;
+
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f0e11;
+    --surface: #18171b;
+    --ink: #f4f2f6;
+    --muted: #a3a0aa;
+    --line: #2b2930;
+    --danger: #ff6b78;
+    --magic: #ff2f9f;
+    --magic-soft: #ff7cc8;
+    --magic-glow: rgb(255 47 159 / 0.35);
+  }
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

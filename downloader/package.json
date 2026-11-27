@@ -1,0 +1,12 @@
+{
+  "name": "video-downloader",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "video-dl": "download.mjs"
+  },
+  "scripts": {
+    "download": "node download.mjs"
+  }
+}

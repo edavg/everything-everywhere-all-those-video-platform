@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Stickers con sonido",
+  "version": "1.0.0",
+  "description": "Recibe los stickers con sonido creados en la app y los envía desde WhatsApp Web. Extensión no oficial.",
+  "minimum_chrome_version": "116",
+  "icons": { "128": "icons/icon-128.png" },
+  "permissions": ["storage"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_title": "Stickers con sonido" },
+  "web_accessible_resources": [
+    { "resources": ["fonts/*.ttf"], "matches": ["https://web.whatsapp.com/*"] }
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://web.whatsapp.com/*"],
+      "js": ["vendor/qrcode.js", "src/panel.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://web.whatsapp.com/*"],
+      "js": ["src/wa.js"],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    }
+  ]
+}
