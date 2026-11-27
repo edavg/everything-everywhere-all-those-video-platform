@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { PLATFORMS } from "@/lib/platforms";
 import { MAX_VIDEO_SECONDS } from "@/lib/protocol";
 import { Downloader } from "./downloader";
@@ -24,6 +25,7 @@ export default function Home() {
   return (
     <main className={styles.main}>
       <header className={styles.header}>
+        <Image src="/icon.svg" alt="" width={64} height={64} className={styles.logo} priority />
         <h1 className={styles.title}>Descarga videos</h1>
         <p className={styles.subtitle}>
           Pega un enlace de {platformList}. Elige el recorte y te lo damos en MP4.

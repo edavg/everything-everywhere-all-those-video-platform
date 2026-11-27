@@ -13,9 +13,35 @@ const lato = Lato({
   weight: ["400", "700"],
 });
 
+const title = "Descarga videos de YouTube, TikTok e Instagram en MP4";
+const description =
+  "Descarga videos de YouTube, TikTok, Instagram, Facebook y X (Twitter). Pega el enlace, elige el recorte y guarda tu video en MP4.";
+
 export const metadata: Metadata = {
-  title: "Descarga videos",
-  description: "Pega un enlace de YouTube, TikTok, Instagram, Facebook o X (Twitter), elige el recorte y guarda el video en MP4.",
+  title,
+  description,
+  applicationName: "Descarga videos",
+  openGraph: {
+    type: "website",
+    locale: "es_ES",
+    siteName: "Descarga videos",
+    title,
+    description,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+    },
+  },
 };
 
 export const viewport: Viewport = {

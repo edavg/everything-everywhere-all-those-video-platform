@@ -32,6 +32,19 @@ npm run dev        # http://localhost:3000
 npm run lint && npm run typecheck
 ```
 
+## Logo y vista previa al compartir
+
+- `app/icon.svg` es el logo: un teléfono minimalista con flecha de descarga en fucsia. También
+  aparece en la cabecera y como icono del navegador. `app/favicon.ico` y `app/apple-icon.png`
+  son sus versiones para navegadores e iPhone.
+- `app/layout.tsx` define título, descripción y metadatos Open Graph y X en español.
+- `/opengraph-image` y `/twitter-image` generan tarjetas PNG de 1200 × 630 con el logo,
+  el título en negrita y una descripción breve sobre fondo claro. El diseño compartido está
+  en `lib/social-image.tsx`; usa el SVG y las fuentes Montserrat de `assets/fonts/` (con su
+  licencia OFL) sin solicitudes externas.
+- No se fija ningún dominio ni enlace canónico; Next.js resuelve las URL de las imágenes
+  según el entorno de ejecución.
+
 ## Despliegue en Vercel
 
 - **Root Directory:** `downloader-web`. El resto se detecta solo (Next.js).
