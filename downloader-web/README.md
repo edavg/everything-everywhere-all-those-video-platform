@@ -64,10 +64,10 @@ npm run lint && npm run typecheck
   y `ffmpeg` a `bin/` (versiones fijas, verificadas por SHA-256). `next.config.ts` los incluye
   en las funciones de `/api/info` y `/api/download`. Para actualizar yt-dlp, cambia la URL y el hash del script.
 - **Riesgo conocido:** YouTube suele bloquear IPs de centros de datos ("Sign in to confirm
-  you're not a bot") e Instagram/Facebook limitan a los visitantes sin sesión. La web lo muestra
+  you're not a bot"), aunque de forma intermitente: yt-dlp reintenta hasta 3 veces. Instagram/Facebook limitan a los visitantes sin sesión. La web lo muestra
   como "La plataforma bloqueó la descarga" o "solo se puede ver iniciando sesión". Con YouTube
   bloqueado, la vista previa muestra solo la miniatura (de `i.ytimg.com`, que no bloquea), sin
-  título, duración ni tramo; la descarga sigue fallando. Si pasa
+  título, duración ni tramo; la descarga vuelve a intentarlo desde cero. Si pasa
   seguido, la salida es pasar cookies o un proxy a yt-dlp, o alojar la API fuera de Vercel.
 - El endpoint es público. Para que los bots no gasten tus minutos de función, `/api/info` y
   `/api/download` pasan por [BotID](https://vercel.com/docs/botid): `instrumentation-client.ts`
@@ -82,7 +82,6 @@ Casi todo el gasto en Vercel viene de cada descarga: el video entra y sale de la
 
 - Tope de 720p y tramos de 5 minutos (de un video largo se baja solo el tramo).
 - BotID en las rutas de la API (ver arriba).
-- yt-dlp no reintenta el aviso de bot de YouTube, que no cambia al repetir.
 - Los cuadros de YouTube no pasan por el servidor. En las demás plataformas, cada vista previa
   baja una copia chica del video (pocos MB; unos segundos de función más).
 - La página y las imágenes para compartir son estáticas: se sirven desde la CDN sin ejecutar funciones.

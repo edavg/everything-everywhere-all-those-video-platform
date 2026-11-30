@@ -105,10 +105,8 @@ function run(
   });
 }
 
-// El aviso de bot de YouTube no cambia al reintentar desde la misma IP: reintentarlo solo gasta minutos de función.
-const PERSISTENT_BLOCK = /not a bot|sign in to confirm/i;
-
-// TikTok rechaza con 403 de forma intermitente: reintentar los errores que pueden ser pasajeros.
+// Reintentar los errores que pueden ser pasajeros: TikTok rechaza con 403 de forma intermitente, y
+// el aviso de bot de YouTube desde Vercel también es intermitente (en una prueba, 1 de cada 6 pasó).
 async function withRetries(signal: AbortSignal, attempt: () => Promise<RunResult>): Promise<RunResult> {
   let result: RunResult | undefined;
   for (let i = 1; i <= ATTEMPTS; i++) {
@@ -117,8 +115,7 @@ async function withRetries(signal: AbortSignal, attempt: () => Promise<RunResult
     if (result.code === 0) return result;
     const code = classify(result.stderr);
     console.error(`[yt-dlp] intento ${i}/${ATTEMPTS} (${code}):`, result.stderr.trim().split("\n").slice(-3).join("\n"));
-    const transient = code === "failed" || (code === "blocked" && !PERSISTENT_BLOCK.test(result.stderr));
-    if (!transient) break;
+    if (code !== "blocked" && code !== "failed") break;
   }
   throw new MediaError(classify(result!.stderr), result!.stderr);
 }
