@@ -65,7 +65,9 @@ npm run lint && npm run typecheck
   en las funciones de `/api/info` y `/api/download`. Para actualizar yt-dlp, cambia la URL y el hash del script.
 - **Riesgo conocido:** YouTube suele bloquear IPs de centros de datos ("Sign in to confirm
   you're not a bot") e Instagram/Facebook limitan a los visitantes sin sesión. La web lo muestra
-  como "La plataforma bloqueó la descarga" o "solo se puede ver iniciando sesión". Si pasa
+  como "La plataforma bloqueó la descarga" o "solo se puede ver iniciando sesión". Con YouTube
+  bloqueado, la vista previa muestra solo la miniatura (de `i.ytimg.com`, que no bloquea), sin
+  título, duración ni tramo; la descarga sigue fallando. Si pasa
   seguido, la salida es pasar cookies o un proxy a yt-dlp, o alojar la API fuera de Vercel.
 - El endpoint es público. Para que los bots no gasten tus minutos de función, `/api/info` y
   `/api/download` pasan por [BotID](https://vercel.com/docs/botid): `instrumentation-client.ts`

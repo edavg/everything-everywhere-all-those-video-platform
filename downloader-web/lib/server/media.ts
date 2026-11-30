@@ -228,6 +228,27 @@ export async function thumbnailDataUrl(urls: string[], signal: AbortSignal): Pro
   return null;
 }
 
+const YOUTUBE_ID = /^[\w-]{11}$/;
+
+/**
+ * Miniaturas de un video de YouTube armadas desde el enlace, sin yt-dlp (la mejor primero).
+ * [] si el enlace no es de YouTube o no trae el id. El CDN de imágenes no aplica el bloqueo
+ * anti-bots que YouTube pone a las IPs de centros de datos.
+ */
+export function youtubeThumbnails(url: string): string[] {
+  const { hostname, pathname, searchParams } = new URL(url);
+  const host = hostname.toLowerCase();
+  const id =
+    host === "youtu.be" || host.endsWith(".youtu.be")
+      ? pathname.split("/")[1]
+      : host === "youtube.com" || host.endsWith(".youtube.com")
+        ? (searchParams.get("v") ?? /^\/(?:shorts|embed|live|v)\/([^/]+)/.exec(pathname)?.[1])
+        : null;
+  if (!id || !YOUTUBE_ID.test(id)) return [];
+  // maxresdefault no existe en todos los videos; hqdefault sí (4:3 con franjas).
+  return ["maxresdefault", "hqdefault"].map((name) => `https://i.ytimg.com/vi/${id}/${name}.jpg`);
+}
+
 /** Hasta esta duración se arman cuadros cuando la plataforma no los publica (se baja una copia chica). */
 const MAX_GENERATED_FRAMES_SECONDS = 10 * 60;
 const MAX_FRAMES = 60;
