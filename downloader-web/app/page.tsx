@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { PLATFORMS } from "@/lib/platforms";
-import { MAX_VIDEO_SECONDS } from "@/lib/protocol";
+import { MAX_CLIP_SECONDS } from "@/lib/time-range";
 import { Downloader } from "./downloader";
 import { PlatformLogo } from "./logos";
 import styles from "./page.module.css";
@@ -28,14 +28,14 @@ export default function Home() {
         <Image src="/icon.svg" alt="" width={64} height={64} className={styles.logo} priority />
         <h1 className={styles.title}>Descarga videos</h1>
         <p className={styles.subtitle}>
-          Pega un enlace de {platformList}. Elige el recorte y te lo damos en MP4.
+          Pega un enlace de {platformList}. Elige el recorte y el tramo, y te lo damos en MP4.
         </p>
       </header>
 
       <Downloader />
 
       <footer className={styles.footer}>
-        Videos de hasta {MAX_VIDEO_SECONDS / 60} minutos. Descarga solo contenido que tengas
+        Tramos de hasta {MAX_CLIP_SECONDS / 60} minutos. Descarga solo contenido que tengas
         derecho a usar.
       </footer>
     </main>

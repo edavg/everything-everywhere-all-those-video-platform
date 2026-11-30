@@ -6,9 +6,9 @@
 // viajan en la misma invocación de la función, sin almacenamiento intermedio.
 
 import type { CropSpec } from "@/lib/crop";
+import type { FrameStrip } from "@/lib/frames";
 import { PLATFORM_NAMES } from "@/lib/platforms";
-
-export const MAX_VIDEO_SECONDS = 5 * 60;
+import { MAX_CLIP_SECONDS, type TimeRange } from "@/lib/time-range";
 
 export type Stage = "info" | "download" | "crop" | "send";
 
@@ -33,6 +33,8 @@ export type PreviewInfo = {
   height: number | null;
   /** Miniatura como data URL (la sirve el servidor para evitar bloqueos de hotlinking). */
   thumbnail: string | null;
+  /** Cuadros para elegir el tramo; null si la plataforma no los da y no se pudieron armar. */
+  frames: FrameStrip | null;
 };
 
 export type ServerEvent =
@@ -42,7 +44,8 @@ export type ServerEvent =
   | { type: "file"; name: string; size: number };
 
 export type InfoRequest = { url: string };
-export type DownloadRequest = { url: string; crop: CropSpec };
+/** `range` null: el video completo (solo se acepta si dura hasta MAX_CLIP_SECONDS). */
+export type DownloadRequest = { url: string; crop: CropSpec; range: TimeRange | null };
 export type ErrorBody = { code: ErrorCode; message: string };
 
 export const ERROR_MESSAGES: Record<ErrorCode, string> = {
@@ -55,7 +58,7 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   login_required: "Este video solo se puede ver iniciando sesión.",
   age_restricted: "Este video tiene restricción de edad.",
   live: "No se pueden descargar transmisiones en vivo.",
-  too_long: `Por ahora solo se aceptan videos de hasta ${MAX_VIDEO_SECONDS / 60} minutos.`,
+  too_long: `El video dura más de ${MAX_CLIP_SECONDS / 60} minutos: elige un tramo de hasta ${MAX_CLIP_SECONDS / 60} minutos.`,
   failed: "No se pudo descargar el video. Intenta de nuevo.",
 };
 
@@ -68,5 +71,4 @@ export const BLOCKING_ERRORS: ReadonlySet<ErrorCode> = new Set([
   "login_required",
   "age_restricted",
   "live",
-  "too_long",
 ]);

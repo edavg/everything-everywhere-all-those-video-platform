@@ -1,12 +1,14 @@
 import type { PreviewInfo } from "@/lib/protocol";
-import { MAX_VIDEO_SECONDS } from "@/lib/protocol";
-import { errorResponse, readJson, videoUrl } from "@/lib/server/http";
-import { fetchInfo, MediaError, thumbnailDataUrl } from "@/lib/server/media";
+import { errorResponse, readJson, rejectBots, videoUrl } from "@/lib/server/http";
+import { fetchInfo, MediaError, thumbnailDataUrl, videoFrames } from "@/lib/server/media";
 
-// Vista previa para el editor de recorte: título, duración, tamaño y miniatura.
+// Vista previa para el editor de recorte y el de tramo: título, duración, tamaño, miniatura y cuadros.
+// No rechaza videos largos: el usuario elige un tramo de hasta MAX_CLIP_SECONDS.
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
+  const blocked = await rejectBots();
+  if (blocked) return blocked;
   const body = await readJson(request);
   if (!body) return errorResponse("invalid_request", 400);
   const url = videoUrl(body.url);
@@ -15,14 +17,18 @@ export async function POST(request: Request) {
   try {
     const info = await fetchInfo(url, request.signal);
     if (info.isLive) throw new MediaError("live");
-    if (info.duration && info.duration > MAX_VIDEO_SECONDS) throw new MediaError("too_long");
 
+    const [thumbnail, frames] = await Promise.all([
+      thumbnailDataUrl(info.thumbnails, request.signal),
+      videoFrames(info, request.signal),
+    ]);
     const preview: PreviewInfo = {
       title: info.title,
       duration: info.duration,
       width: info.width,
       height: info.height,
-      thumbnail: await thumbnailDataUrl(info.thumbnails, request.signal),
+      thumbnail,
+      frames,
     };
     return Response.json(preview, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {

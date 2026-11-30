@@ -14,8 +14,10 @@ import {
   type Stage,
 } from "@/lib/protocol";
 import { readDownload } from "@/lib/read-download";
+import { coversAll, defaultRange, type TimeRange } from "@/lib/time-range";
 import { CropEditor } from "./crop-editor";
 import { LinkIcon, PlatformLogo } from "./logos";
+import { TimeRangeEditor } from "./time-range";
 import styles from "./downloader.module.css";
 
 type Status =
@@ -109,6 +111,8 @@ export function Downloader() {
   const [aspect, setAspect] = useState<AspectId>("1:1");
   // El recorte ajustado a mano pertenece a un enlace: al cambiar de video vuelve al centrado.
   const [customRect, setCustomRect] = useState<{ url: string; rect: Rect } | null>(null);
+  // Igual con el tramo elegido a mano.
+  const [customRange, setCustomRange] = useState<{ url: string; range: TimeRange } | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const abortRef = useRef<AbortController | null>(null);
@@ -125,6 +129,10 @@ export function Downloader() {
   const blockingError =
     currentPreview?.kind === "error" && BLOCKING_ERRORS.has(currentPreview.code) ? currentPreview.message : null;
   const rect = customRect && customRect.url === url ? customRect.rect : null;
+  // Sin duración (Instagram no la informa) no hay tramo que elegir: se baja completo.
+  const duration = previewInfo?.duration ?? null;
+  const editedRange = customRange && customRange.url === url ? customRange.range : null;
+  const range = duration ? (editedRange ?? defaultRange(duration)) : null;
   const working = status.kind === "working";
   const ready = url !== null && !working && !blockingError;
   const dialogOpen = status.kind !== "idle";
@@ -169,6 +177,23 @@ export function Downloader() {
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  // Pegar en cualquier parte de la página (sin enfocar el campo) reemplaza el enlace.
+  // Con el modal abierto no: la página detrás es inerte.
+  useEffect(() => {
+    if (dialogOpen) return;
+    function onPaste(e: ClipboardEvent) {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
+      const pasted = e.clipboardData?.getData("text").trim();
+      if (!pasted) return;
+      e.preventDefault();
+      setText(pasted);
+      inputRef.current?.focus();
+    }
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [dialogOpen]);
+
   // Progreso y resultado van en un modal: en el teléfono no hay que bajar a buscarlos.
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -192,7 +217,11 @@ export function Downloader() {
     update("info", null);
 
     try {
-      const request: DownloadRequest = { url: detection.url, crop };
+      const request: DownloadRequest = {
+        url: detection.url,
+        crop,
+        range: range && duration && !coversAll(range, duration) ? range : null,
+      };
       const response = await fetch("/api/download", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -357,6 +386,16 @@ export function Downloader() {
               setCustomRect(null);
             }}
             onRectChange={(next) => setCustomRect(next ? { url, rect: next } : null)}
+          />
+        )}
+        {url && !blockingError && duration && range && (
+          <TimeRangeEditor
+            duration={duration}
+            range={range}
+            frames={previewInfo?.frames ?? null}
+            edited={editedRange !== null}
+            disabled={working}
+            onChange={(next) => setCustomRange(next ? { url, range: next } : null)}
           />
         )}
         {currentPreview?.kind === "error" && !blockingError && (

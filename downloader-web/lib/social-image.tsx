@@ -2,14 +2,16 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
-export async function createSocialImage() {
-  const [logo, regular, bold] = await Promise.all([
-    readFile(join(process.cwd(), "app/icon.svg")),
-    readFile(join(process.cwd(), "assets/fonts/montserrat-regular.ttf")),
-    readFile(join(process.cwd(), "assets/fonts/montserrat-bold.ttf")),
-  ]);
-  const logoSrc = `data:image/svg+xml;base64,${logo.toString("base64")}`;
+// Se leen al cargar el módulo y no dentro de la función: así Next.js genera las imágenes en el build
+// y las sirve estáticas desde la CDN, en vez de ejecutar una función en cada visita de un bot de redes.
+const [logo, regular, bold] = await Promise.all([
+  readFile(join(process.cwd(), "app/icon.svg")),
+  readFile(join(process.cwd(), "assets/fonts/montserrat-regular.ttf")),
+  readFile(join(process.cwd(), "assets/fonts/montserrat-bold.ttf")),
+]);
+const logoSrc = `data:image/svg+xml;base64,${logo.toString("base64")}`;
 
+export function createSocialImage() {
   return new ImageResponse(
     (
       <div

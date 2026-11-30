@@ -2,11 +2,14 @@
 
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { CropSpec } from "@/lib/crop";
+import type { FrameStrip } from "@/lib/frames";
 import type { ErrorCode } from "@/lib/protocol";
+import type { TimeRange } from "@/lib/time-range";
 
 // En Vercel: binarios Linux que scripts/fetch-binaries.mjs deja en bin/.
 // En desarrollo: los del PATH (brew install yt-dlp ffmpeg).
@@ -28,8 +31,9 @@ const YT_DLP_ARGS = [
   // YouTube exige resolver un desafío JS; en Vercel no hay deno, pero sí este Node.
   "--js-runtimes", `node:${process.execPath}`,
   ...(BUNDLED_FFMPEG ? ["--ffmpeg-location", BUNDLED_FFMPEG] : []),
-  // H.264 + AAC primero (se reproduce en todos lados); hasta 1080p para caber en el tiempo límite.
-  "-S", "vcodec:h264,res:1080,acodec:aac",
+  // H.264 + AAC primero (se reproduce en todos lados); hasta 720p: la mitad de bytes y de CPU que
+  // 1080p, que es lo que Vercel cobra (transferencia y tiempo de función).
+  "-S", "vcodec:h264,res:720,acodec:aac",
   "--merge-output-format", "mp4",
 ];
 
@@ -101,6 +105,9 @@ function run(
   });
 }
 
+// El aviso de bot de YouTube no cambia al reintentar desde la misma IP: reintentarlo solo gasta minutos de función.
+const PERSISTENT_BLOCK = /not a bot|sign in to confirm/i;
+
 // TikTok rechaza con 403 de forma intermitente: reintentar los errores que pueden ser pasajeros.
 async function withRetries(signal: AbortSignal, attempt: () => Promise<RunResult>): Promise<RunResult> {
   let result: RunResult | undefined;
@@ -110,7 +117,8 @@ async function withRetries(signal: AbortSignal, attempt: () => Promise<RunResult
     if (result.code === 0) return result;
     const code = classify(result.stderr);
     console.error(`[yt-dlp] intento ${i}/${ATTEMPTS} (${code}):`, result.stderr.trim().split("\n").slice(-3).join("\n"));
-    if (code !== "blocked" && code !== "failed") break;
+    const transient = code === "failed" || (code === "blocked" && !PERSISTENT_BLOCK.test(result.stderr));
+    if (!transient) break;
   }
   throw new MediaError(classify(result!.stderr), result!.stderr);
 }
@@ -126,11 +134,22 @@ export type VideoInfo = {
   thumbnails: string[];
   /** Formatos que se van a bajar (video + audio por separado en YouTube) con su tamaño estimado. */
   formats: { id: string; size: number }[];
+  /** Cuadros que publica la plataforma (YouTube); null si no hay. */
+  storyboard: FrameStrip | null;
   /** Salida de `yt-dlp -J`, para que la descarga no vuelva a extraer la página. */
   json: string;
 };
 
 type RawFormat = { format_id?: string; filesize?: number | null; filesize_approx?: number | null };
+type RawStoryboard = {
+  format_id?: string;
+  width?: number;
+  height?: number;
+  rows?: number;
+  columns?: number;
+  fps?: number;
+  fragments?: { url?: string }[];
+};
 type RawInfo = RawFormat & {
   _type?: string;
   id?: string;
@@ -142,14 +161,29 @@ type RawInfo = RawFormat & {
   thumbnail?: string;
   thumbnails?: { url?: string }[];
   requested_formats?: RawFormat[];
+  formats?: RawStoryboard[];
 };
 
 const positive = (n: unknown) => (typeof n === "number" && n > 0 ? n : null);
+
+// yt-dlp lista los storyboards de YouTube como formatos "sb0", "sb1"…: se usa el de cuadros más grandes.
+function storyboard(raw: RawInfo, duration: number | null): FrameStrip | null {
+  const best = (raw.formats ?? [])
+    .filter((f) => f.format_id?.startsWith("sb"))
+    .sort((a, b) => (b.width ?? 0) - (a.width ?? 0))[0];
+  if (!best || !duration) return null;
+  const [width, height, rows, columns, fps] = [best.width, best.height, best.rows, best.columns, best.fps].map(positive);
+  const sheets = (best.fragments ?? []).map((f) => f.url).filter((u): u is string => !!u?.startsWith("https://"));
+  if (!width || !height || !rows || !columns || !fps || !sheets.length) return null;
+  const count = Math.min(sheets.length * rows * columns, Math.ceil(duration * fps));
+  return { interval: 1 / fps, count, width, height, columns, rows, sheets };
+}
 
 export async function fetchInfo(url: string, signal: AbortSignal): Promise<VideoInfo> {
   const { stdout } = await withRetries(signal, () => run(YT_DLP, [...YT_DLP_ARGS, "-J", "--", url], signal));
   const raw = JSON.parse(stdout) as RawInfo;
   if (raw._type === "playlist" || !raw.id) throw new MediaError("not_a_video");
+  const duration = positive(raw.duration);
 
   const thumbnails = [raw.thumbnail, ...(raw.thumbnails ?? []).map((t) => t.url).reverse()].filter(
     (u, i, all): u is string => typeof u === "string" && u.startsWith("https://") && all.indexOf(u) === i,
@@ -157,7 +191,7 @@ export async function fetchInfo(url: string, signal: AbortSignal): Promise<Video
   return {
     id: raw.id,
     title: raw.title || raw.id,
-    duration: positive(raw.duration),
+    duration,
     isLive: raw.is_live === true,
     width: positive(raw.width),
     height: positive(raw.height),
@@ -166,6 +200,7 @@ export async function fetchInfo(url: string, signal: AbortSignal): Promise<Video
       id: String(f.format_id),
       size: f.filesize ?? f.filesize_approx ?? 0,
     })),
+    storyboard: storyboard(raw, duration),
     json: stdout,
   };
 }
@@ -193,12 +228,96 @@ export async function thumbnailDataUrl(urls: string[], signal: AbortSignal): Pro
   return null;
 }
 
+/** Hasta esta duración se arman cuadros cuando la plataforma no los publica (se baja una copia chica). */
+const MAX_GENERATED_FRAMES_SECONDS = 10 * 60;
+const MAX_FRAMES = 60;
+/** Lado corto de cada cuadro generado, en píxeles. */
+const FRAME_SHORT_SIDE = 90;
+
+/**
+ * Cuadros del video: los de la plataforma si los publica; si no, una hoja armada con ffmpeg a
+ * partir de una copia de baja calidad. null si no se pudo (la vista previa sigue sin ellos).
+ */
+export async function videoFrames(info: VideoInfo, signal: AbortSignal): Promise<FrameStrip | null> {
+  if (info.storyboard) return info.storyboard;
+  const { duration, width, height } = info;
+  if (!duration || duration > MAX_GENERATED_FRAMES_SECONDS || !width || !height) return null;
+
+  const interval = Math.max(1, duration / MAX_FRAMES);
+  const count = Math.ceil(duration / interval);
+  const columns = Math.min(10, count);
+  const rows = Math.ceil(count / columns);
+  const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
+  const frameWidth = width >= height ? even((FRAME_SHORT_SIDE * width) / height) : FRAME_SHORT_SIDE;
+  const frameHeight = width >= height ? FRAME_SHORT_SIDE : even((FRAME_SHORT_SIDE * height) / width);
+
+  const dir = await mkdtemp(join(tmpdir(), "video-frames-"));
+  try {
+    const infoPath = join(dir, "info.json");
+    const pathFile = join(dir, "filepath.txt");
+    await writeFile(infoPath, info.json);
+    // Un solo intento: sin cuadros la página igual funciona. Se filtra por el lado corto (alto, o
+    // ancho en videos verticales); `?` acepta formatos sin tamaño conocido. 720p es el respaldo
+    // para plataformas sin versiones chicas (TikTok empieza en 540p).
+    const download = await run(
+      YT_DLP,
+      [
+        ...YT_DLP_ARGS,
+        "--load-info-json", infoPath,
+        "-f", "bv*[height<=?360]/bv*[width<=?360]/bv*[height<=?720]/bv*[width<=?720]",
+        "-P", dir,
+        "-o", "frames-src.%(ext)s",
+        "--quiet",
+        "--print-to-file", "after_move:filepath", pathFile,
+      ],
+      signal,
+    );
+    if (download.code !== 0) throw new MediaError(classify(download.stderr), download.stderr);
+    const source = (await readFile(pathFile, "utf8")).split("\n")[0]?.trim();
+    if (!source) throw new MediaError("failed", "yt-dlp no reportó el archivo");
+
+    const sheet = join(dir, "frames.jpg");
+    const { code, stderr } = await run(
+      FFMPEG,
+      [
+        "-hide_banner", "-nostats", "-y",
+        "-an", "-sn", "-i", source,
+        "-vf", `fps=${(1 / interval).toFixed(6)},scale=${frameWidth}:${frameHeight},setsar=1,tile=${columns}x${rows}`,
+        "-frames:v", "1", "-q:v", "6",
+        sheet,
+      ],
+      signal,
+    );
+    if (code !== 0) throw new MediaError("failed", `ffmpeg: ${stderr.trim().split("\n").slice(-3).join(" ")}`);
+    const data = await readFile(sheet);
+    return {
+      interval,
+      count,
+      width: frameWidth,
+      height: frameHeight,
+      columns,
+      rows,
+      sheets: [`data:image/jpeg;base64,${data.toString("base64")}`],
+    };
+  } catch (err) {
+    if (signal.aborted) throw err;
+    console.error(`[frames] ${info.id}:`, err instanceof Error ? err.message.trim().slice(-500) : err);
+    return null;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 const PROGRESS = /^PROGRESS (\S+) (\S+) (\S+) (\S+)$/;
 const toNumber = (value: string) => (Number.isFinite(Number(value)) ? Number(value) : 0);
 
-/** Baja el video y devuelve su ruta. `onPercent(null)` cuando no se conoce el tamaño total. */
+/**
+ * Baja el video (o solo `range`) y devuelve su ruta. `onPercent(null)` cuando no se conoce el avance.
+ * Con tramo, yt-dlp delega en ffmpeg, que pide solo esa parte y no informa porcentaje.
+ */
 export async function downloadVideo(
   info: VideoInfo,
+  range: TimeRange | null,
   dir: string,
   signal: AbortSignal,
   onPercent: (percent: number | null) => void,
@@ -211,8 +330,9 @@ export async function downloadVideo(
   const done = new Map<string, number>();
   let last: number | null | undefined;
 
+  if (range) onPercent(null);
   const onLine = (line: string) => {
-    const match = PROGRESS.exec(line);
+    const match = !range && PROGRESS.exec(line);
     if (!match) return;
     const [, id, downloaded, total, estimate] = match;
     done.set(id, toNumber(downloaded));
@@ -237,6 +357,7 @@ export async function downloadVideo(
       [
         ...YT_DLP_ARGS,
         "--load-info-json", infoPath,
+        ...(range ? ["--download-sections", `*${range.start}-${range.end}`] : []),
         "-P", dir,
         "-o", "video.%(ext)s",
         "--quiet", "--progress", "--newline", "--progress-delta", "0.3",

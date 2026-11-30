@@ -1,0 +1,267 @@
+.panel {
+  --handle: 0.875rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  animation: rise 0.3s ease-out;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.panel[data-disabled="true"] {
+  opacity: 0.6;
+}
+
+/* Cabecera: etiqueta y tramo elegido */
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.label {
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.summary {
+  display: flex;
+  align-items: baseline;
+  gap: 0.625rem;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.length {
+  color: var(--muted);
+}
+
+.length[data-max="true"] {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* Riel: todo el video. Las asas quedan fuera del tramo, así que se deja su ancho a los lados. */
+
+.slider {
+  padding: 0 var(--handle);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.rail {
+  position: relative;
+  height: 2.75rem;
+  border-radius: 0.375rem;
+  background: var(--line);
+}
+
+.window {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 2px;
+  border-block: 3px solid var(--ink);
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  cursor: grab;
+}
+
+/* Con cuadros, el tramo es solo un marco: lo de afuera se oscurece (.shade). */
+.rail[data-frames="true"] .window {
+  background: none;
+}
+
+.window[data-dragging="true"] {
+  cursor: grabbing;
+}
+
+.window:focus-visible {
+  outline-offset: 2px;
+}
+
+.panel[data-disabled="true"] .window,
+.panel[data-disabled="true"] .handle {
+  cursor: default;
+}
+
+.handle {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: var(--handle);
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  cursor: ew-resize;
+}
+
+/* Muesca para indicar que se arrastra. */
+.handle::after {
+  content: "";
+  width: 2px;
+  height: 40%;
+  border-radius: 1px;
+  background: var(--bg);
+}
+
+/* Zona táctil más grande que el asa visible. */
+.handle::before {
+  content: "";
+  position: absolute;
+  inset: -0.5rem -0.5rem;
+}
+
+.handle[data-edge="start"] {
+  right: 100%;
+  border-radius: 0.375rem 0 0 0.375rem;
+}
+
+.handle[data-edge="end"] {
+  left: 100%;
+  border-radius: 0 0.375rem 0.375rem 0;
+}
+
+.handle:focus-visible {
+  outline-offset: 2px;
+}
+
+/* Tira de cuadros */
+
+.track {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.filmstrip {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.filmCell {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Cada celda es un poco más angosta que el cuadro: se centra y se recortan los lados. */
+.filmFrame {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 100%;
+  transform: translateX(-50%);
+}
+
+.shade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgb(0 0 0 / 0.6);
+}
+
+.frame {
+  position: relative;
+  display: block;
+  aspect-ratio: var(--ratio);
+  overflow: hidden;
+  background: var(--line);
+}
+
+.frame img {
+  position: absolute;
+  max-width: none;
+  height: auto;
+  pointer-events: none;
+}
+
+/* Cuadros de inicio y fin */
+
+.edges {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.edge {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.edge:last-child {
+  align-items: flex-end;
+}
+
+.edgeFrame {
+  width: min(100%, calc(8rem * var(--ratio)));
+  border-radius: 0.375rem;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color 0.15s;
+}
+
+.edge[data-active="true"] .edgeFrame {
+  outline-color: var(--ink);
+}
+
+.edgeTime {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Escala y pie */
+
+.scale {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 var(--handle);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2rem;
+}
+
+.hint {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.reset {
+  flex: none;
+  height: 2rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 0.625rem;
+  background: none;
+  font-size: 0.875rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.reset:hover {
+  color: var(--ink);
+}

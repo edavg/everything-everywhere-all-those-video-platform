@@ -3,20 +3,28 @@ import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { parseCrop } from "@/lib/crop";
-import { ERROR_MESSAGES, MAX_VIDEO_SECONDS, type ServerEvent } from "@/lib/protocol";
-import { errorResponse, readJson, videoUrl } from "@/lib/server/http";
+import { ERROR_MESSAGES, type ServerEvent } from "@/lib/protocol";
+import { errorResponse, readJson, rejectBots, videoUrl } from "@/lib/server/http";
+import { MAX_CLIP_SECONDS, parseRange, wholeSeconds, type TimeRange } from "@/lib/time-range";
 import { cropVideo, downloadVideo, fetchInfo, fileName, MediaError } from "@/lib/server/media";
 
-// Bajar, recortar y enviar ocurre en esta misma invocación (Hobby en Vercel: máximo 300 s).
+// Bajar (solo el tramo pedido), recortar y enviar ocurre en esta misma invocación (Hobby en Vercel: máximo 300 s).
 export const maxDuration = 300;
 
 export async function POST(request: Request) {
+  const blocked = await rejectBots();
+  if (blocked) return blocked;
   const body = await readJson(request);
   if (!body) return errorResponse("invalid_request", 400);
   const url = videoUrl(body.url);
   if (url instanceof Response) return url;
   const crop = parseCrop(body.crop);
   if (!crop) return errorResponse("invalid_request", 400);
+  let range: TimeRange | null = null;
+  if (body.range != null) {
+    range = parseRange(body.range);
+    if (!range) return errorResponse("invalid_request", 400);
+  }
 
   // Se aborta si el cliente cancela o se desconecta: mata yt-dlp/ffmpeg y limpia /tmp.
   const abort = new AbortController();
@@ -38,15 +46,19 @@ export async function POST(request: Request) {
       const info = await fetchInfo(url, signal);
       send({ type: "info", title: info.title, duration: info.duration });
       if (info.isLive) throw new MediaError("live");
-      if (info.duration && info.duration > MAX_VIDEO_SECONDS) throw new MediaError("too_long");
+      if (info.duration) {
+        if (range && range.end > wholeSeconds(info.duration)) throw new MediaError("invalid_request");
+        if (!range && info.duration > MAX_CLIP_SECONDS) throw new MediaError("too_long");
+      }
 
       send({ type: "progress", stage: "download", percent: 0 });
-      let file = await downloadVideo(info, dir, signal, (percent) =>
+      let file = await downloadVideo(info, range, dir, signal, (percent) =>
         send({ type: "progress", stage: "download", percent }),
       );
       if (crop.kind !== "none") {
         send({ type: "progress", stage: "crop", percent: 0 });
-        file = await cropVideo(file, dir, crop, info.duration, signal, (percent) =>
+        const length = range ? range.end - range.start : info.duration;
+        file = await cropVideo(file, dir, crop, length, signal, (percent) =>
           send({ type: "progress", stage: "crop", percent }),
         );
       }

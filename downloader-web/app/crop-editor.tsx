@@ -13,6 +13,7 @@ import {
   type Rect,
 } from "@/lib/crop";
 import type { PreviewInfo } from "@/lib/protocol";
+import { formatTime } from "@/lib/time-range";
 import styles from "./crop-editor.module.css";
 
 type Corner = "nw" | "ne" | "sw" | "se";
@@ -50,11 +51,6 @@ function resizeRect(start: Rect, corner: Corner, dx: number, dy: number, locked:
     h = clamp(rawH, MIN_SIDE, maxH);
   }
   return { x: right ? anchorX : anchorX - w, y: bottom ? anchorY : anchorY - h, w, h };
-}
-
-function formatDuration(seconds: number) {
-  const s = Math.round(seconds);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
 type Props = {
@@ -204,7 +200,7 @@ export function CropEditor({ preview, loading, aspect, rect, disabled, onAspectC
               <span className={styles.title} title={preview.title}>
                 {preview.title}
               </span>
-              {preview.duration !== null && <span>{formatDuration(preview.duration)}</span>}
+              {preview.duration !== null && <span>{formatTime(preview.duration)}</span>}
               {size && (
                 <span className={styles.size}>
                   {size.width} × {size.height}
